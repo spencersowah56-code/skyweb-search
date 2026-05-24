@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SKYWEB VERDICT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --green: #39ff14;
+      --green-dim: #1a7a00;
+      --green-glow: 0 0 30px rgba(57,255,20,0.6), 0 0 60px rgba(57,255,20,0.2);
+      --bg: #030803;
+      --bg2: #060e06;
+      --text: #c8f0c8;
+      --dim: #3a5a3a;
+      --red: #ff2244;
+      --red-glow: 0 0 30px rgba(255,34,68,0.6);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      cursor: crosshair;
+    }
+
+    /* SCANLINES */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.15) 2px,
+        rgba(0,0,0,0.15) 4px
+      );
+      pointer-events: none; z-index: 9999;
+    }
+
+    /* NOISE */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 9998; opacity: 0.4;
+    }
+
+    canvas#bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+    .wrap {
+      position: relative; z-index: 1;
+      max-width: 700px; margin: 0 auto;
+      padding: 40px 20px 80px;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 32px;
+    }
+
+    /* HEADER */
+    .brand {
+      text-align: center;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 4px;
+    }
+    .brand-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.6rem; letter-spacing: 0.4em;
+      color: var(--green-dim); margin-bottom: 4px;
+    }
+    .brand-name {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(3.5rem, 12vw, 6rem);
+      line-height: 0.9;
+      color: var(--green);
+      text-shadow: var(--green-glow);
+      letter-spacing: 0.05em;
+    }
+    .brand-verdict {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(1.5rem, 5vw, 2.2rem);
+      color: var(--text);
+      letter-spacing: 0.3em;
+      opacity: 0.7;
+    }
+    .brand-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.58rem; letter-spacing: 0.2em;
+      color: var(--dim); margin-top: 6px;
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex; gap: 0;
+      border: 1px solid var(--green-dim);
+      border-radius: 4px; overflow: hidden;
+      width: 100%; max-width: 500px;
+    }
+    .tab {
+      flex: 1; padding: 14px 10px;
+      background: transparent;
+      border: none; color: var(--dim);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1rem; letter-spacing: 0.15em;
+      cursor: pointer; transition: all 0.2s;
+      border-right: 1px solid var(--green-dim);
+    }
+    .tab:last-child { border-right: none; }
+    .tab.active {
+      background: rgba(57,255,20,0.1);
+      color: var(--green);
+      text-shadow: 0 0 10px var(--green);
+    }
+    .tab:hover:not(.active) { color: var(--text); background: rgba(57,255,20,0.05); }
+
+    /* PANELS */
+    .panel { display: none; width: 100%; flex-direction: column; gap: 20px; }
+    .panel.active { display: flex; }
+
+    /* INPUT CARD */
+    .input-card {
+      background: var(--bg2);
+      border: 1px solid var(--green-dim);
+      border-radius: 8px; padding: 24px;
+      display: flex; flex-direction: column; gap: 14px;
+      position: relative; overflow: hidden;
+    }
+    .input-card::before {
+      content: ''; position: absolute;
+      top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--green), transparent);
+      box-shadow: 0 0 10px var(--green);
+    }
+    .input-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem; letter-spacing: 0.25em;
+      color: var(--green); opacity: 0.8;
+    }
+    .input-field {
+      width: 100%; padding: 14px 16px;
+      background: rgba(0,10,0,0.8);
+      border: 1px solid var(--green-dim);
+      border-radius: 4px; color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      font-size: 1rem; outline: none; resize: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      min-height: 80px;
+    }
+    .input-field::placeholder { color: var(--dim); }
+    .input-field:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 14px rgba(57,255,20,0.2);
+    }
+    .submit-btn {
+      width: 100%; padding: 16px;
+      background: transparent;
+      border: 2px solid var(--green);
+      border-radius: 4px; color: var(--green);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem; letter-spacing: 0.2em;
+      cursor: crosshair; transition: all 0.2s;
+      text-shadow: 0 0 10px var(--green);
+    }
+    .submit-btn:hover {
+      background: rgba(57,255,20,0.1);
+      box-shadow: var(--green-glow);
+    }
+    .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* RESULT */
+    .result-box {
+      display: none;
+      background: var(--bg2);
+      border: 1px solid var(--green-dim);
+      border-radius: 8px; padding: 28px;
+      flex-direction: column; gap: 20px;
+      position: relative; overflow: hidden;
+    }
+    .result-box.show { display: flex; animation: fadeIn 0.4s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* VERDICT RESULT */
+    .verdict-display {
+      text-align: center;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 10px;
+    }
+    .verdict-word {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(5rem, 20vw, 9rem);
+      line-height: 0.85;
+      animation: glitch 0.3s ease;
+    }
+    .verdict-word.yes { color: var(--green); text-shadow: var(--green-glow); }
+    .verdict-word.no { color: var(--red); text-shadow: var(--red-glow); }
+    @keyframes glitch {
+      0% { transform: translate(-4px, 0) skew(-2deg); }
+      25% { transform: translate(4px, 0) skew(2deg); }
+      50% { transform: translate(-2px, 0) skew(-1deg); }
+      75% { transform: translate(2px, 0) skew(1deg); }
+      100% { transform: translate(0, 0) skew(0); }
+    }
+    .verdict-reason {
+      font-size: 1rem; line-height: 1.7;
+      color: var(--text); text-align: center;
+      max-width: 480px; font-style: italic;
+      border-top: 1px solid var(--green-dim);
+      padding-top: 16px; margin-top: 6px;
+    }
+    .verdict-confidence {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem; letter-spacing: 0.2em;
+      color: var(--dim);
+    }
+
+    /* COOKED RESULT */
+< truncated lines 219-372 >
+        <div class="cooked-label" id="cooked-label"></div>
+        <div class="cooked-bar-wrap">
+          <div class="cooked-bar" id="cooked-bar"></div>
+        </div>
+      </div>
+      <div class="cooked-verdict" id="cooked-verdict"></div>
+      <button class="share-btn" onclick="shareCooked()">↗️ SHARE YOUR COOK LEVEL</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>SKYWEB VERDICT</span> · POWERED BY AI · WEBDEVS · GHANA 🇬🇭<br/>
+    FOR ENTERTAINMENT PURPOSES ONLY · WE ARE NOT RESPONSIBLE FOR YOUR CHOICES
+  </div>
+
+</div>
+
+<script>
+var GROQ_API_KEY = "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";
+
+ // ── BG ANIMATION ──
+(function(){
+  var canvas = document.getElementById('bg');
+  var ctx = canvas.getContext('2d');
+  var nodes = [];
+  function resize(){ canvas.width=window.innerWidth; canvas.height=window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+  for(var i=0;i<40;i++){
+    nodes.push({x:Math.random()*window.innerWidth,y:Math.random()*window.innerHeight,vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.3});
+  }
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    nodes.forEach(function(n){
+      n.x+=n.vx; n.y+=n.vy;
+      if(n.x<0||n.x>canvas.width)n.vx*=-1;
+      if(n.y<0||n.y>canvas.height)n.vy*=-1;
+    });
+    for(var i=0;i<nodes.length;i++){
+      for(var j=i+1;j<nodes.length;j++){
+        var dx=nodes[i].x-nodes[j].x,dy=nodes[i].y-nodes[j].y;
+        var d=Math.sqrt(dx*dx+dy*dy);
+        if(d<180){
+          ctx.beginPath();
+          ctx.strokeStyle='rgba(57,255,20,'+(0.15*(1-d/180))+')';
+          ctx.lineWidth=0.8;
+          ctx.moveTo(nodes[i].x,nodes[i].y);
+          ctx.lineTo(nodes[j].x,nodes[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+    nodes.forEach(function(n){
+      ctx.beginPath();
+      ctx.arc(n.x,n.y,2,0,Math.PI*2);
+      ctx.fillStyle='rgba(57,255,20,0.4)';
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ── TABS ──
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(function(t,i){
+    t.classList.toggle('active', (i===0&&tab==='verdict')||(i===1&&tab==='cooked'));
+  });
+  document.getElementById('panel-verdict').classList.toggle('active', tab==='verdict');
+  document.getElementById('panel-cooked').classList.toggle('active', tab==='cooked');
+}
+
+// ── GROQ CALL ──
+function callGroq(prompt, callback){
+  fetch("https://api.groq.com/openai/v1/chat/completions",{
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json",
+      "Authorization":"Bearer "+GROQ_API_KEY
+    },
+    body:JSON.stringify({
+      model:"llama-3.1-8b-instant",
+      max_tokens:300,
+      temperature:0.9,
+      messages:[{role:"user",content:prompt}]
+    })
+  })
+  .then(function(r){return r.json();})
+  .then(function(d){callback(null,d.choices[0].message.content);})
+  .catch(function(e){callback(e,null);});
+}
+
+// ── VERDICT ──
+function getVerdict(){
+  var q = document.getElementById('verdict-input').value.trim();
+  if(!q) return;
+  document.getElementById('verdict-btn').disabled=true;
+  document.getElementById('verdict-result').classList.remove('show');
+  document.getElementById('verdict-loading').classList.add('show');
+
+  var prompt = 'You are a dramatic, brutally honest AI oracle. Someone asks: "'+q+'"\n\nRespond in this EXACT JSON format only, no other text:\n{"verdict":"YES","confidence":"97% SURE","reason":"Your savage one-liner reason here (max 2 sentences, be funny and dramatic)"}\n\nVerdict must be YES or NO. Be entertaining.';
+
+  callGroq(prompt, function(err, result){
+    document.getElementById('verdict-loading').classList.remove('show');
+    document.getElementById('verdict-btn').disabled=false;
+    if(err){ alert('Oracle is unavailable. Check API key.'); return; }
+    try {
+      var clean = result.replace(/json|/g,'').trim();
+      var data = JSON.parse(clean);
+      var word = document.getElementById('verdict-word');
+      word.textContent = data.verdict;
+      word.className = 'verdict-word '+(data.verdict==='YES'?'yes':'no');
+      document.getElementById('verdict-confidence').textContent = '// '+data.confidence+' //';
+      document.getElementById('verdict-reason').textContent = data.reason;
+      document.getElementById('verdict-result').classList.add('show');
+    } catch(e){
+      document.getElementById('verdict-reason').textContent = result;
+      document.getElementById('verdict-word').textContent = '???';
+      document.getElementById('verdict-result').classList.add('show');
+    }
+  });
+}
+
+// ── COOKED ──
+var cookedLevels = [
+  {max:15, label:"TOTALLY FINE", emoji:"😎", color:"#39ff14"},
+  {max:30, label:"SLIGHTLY WARM", emoji:"😅", color:"#aaff00"},
+  {max:50, label:"GETTING HOT", emoji:"😬", color:"#ffcc00"},
+  {max:70, label:"WELL DONE", emoji:"😰", color:"#ff8800"},
+  {max:85, label:"EXTRA CRISPY", emoji:"😱", color:"#ff4400"},
+  {max:95, label:"FULLY COOKED", emoji:"🔥", color:"#ff2244"},
+  {max:100, label:"BEYOND SAVING", emoji:"💀", color:"#ff0000"},
+];
+
+function getCooked(){
+  var q = document.getElementById('cooked-input').value.trim();
+  if(!q) return;
+  document.getElementById('cooked-btn').disabled=true;
+  document.getElementById('cooked-result').classList.remove('show');
+  document.getElementById('cooked-loading').classList.add('show');
+
+  var prompt = 'You are a brutally honest AI that rates how "cooked" (in trouble/chaos) someone is. Situation: "'+q+'"\n\nRespond in this EXACT JSON format only, no other text:\n{"score":75,"verdict":"Your savage 2-sentence assessment of their situation. Be dramatic and funny."}\n\nScore must be 0-100. Be entertaining and brutally honest.';
+
+  callGroq(prompt, function(err, result){
+    document.getElementById('cooked-loading').classList.remove('show');
+    document.getElementById('cooked-btn').disabled=false;
+    if(err){ alert('Oracle is unavailable. Check API key.'); return; }
+    try {
+      var clean = result.replace(/json|/g,'').trim();
+      var data = JSON.parse(clean);
+      var score = Math.min(100, Math.max(0, parseInt(data.score)));
+      var level = cookedLevels.find(function(l){return score<=l.max;})||cookedLevels[cookedLevels.length-1];
+
+      document.getElementById('cooked-emoji').textContent = level.emoji;
+      document.getElementById('cooked-label').textContent = level.label;
+      document.getElementById('cooked-label').style.color = level.color;
+      document.getElementById('cooked-verdict').textContent = data.verdict;
+
+      var numEl = document.getElementById('cooked-number');
+      numEl.style.color = level.color;
+      numEl.style.textShadow = '0 0 30px '+level.color;
+
+      var bar = document.getElementById('cooked-bar');
+      bar.style.background = level.color;
+      bar.style.boxShadow = '0 0 10px '+level.color;
+
+      document.getElementById('cooked-result').classList.add('show');
+
+      // animate number
+      var start = 0, end = score, duration = 1200;
+      var startTime = null;
+      function animNum(ts){
+        if(!startTime) startTime=ts;
+        var progress = Math.min((ts-startTime)/duration, 1);
+        var ease = 1-Math.pow(1-progress,3);
+        numEl.textContent = Math.round(start+(end-start)*ease)+'%';
+        if(progress<1) requestAnimationFrame(animNum);
+      }
+      requestAnimationFrame(animNum);
+      setTimeout(function(){ bar.style.width=score+'%'; }, 100);
+
+    } catch(e){
+      document.getElementById('cooked-verdict').textContent = result;
+      document.getElementById('cooked-number').textContent = '??%';
+      document.getElementById('cooked-result').classList.add('show');
+    }
+  });
+}
+
+// ── SHARE ──
+function shareVerdict(){
+  var word = document.getElementById('verdict-word').textContent;
+  var reason = document.getElementById('verdict-reason').textContent;
+  var text = 'SKYWEB VERDICT says '+word+'!\n"'+reason+'"\n\nGet your verdict at SKYWEB VERDICT 🔥';
+  if(navigator.share){ navigator.share({title:'SKYWEB VERDICT',text:text}); }
+  else { navigator.clipboard.writeText(text).then(function(){ alert('Copied to clipboard!'); }); }
+}
+
+function shareCooked(){
+  var score = document.getElementById('cooked-number').textContent;
+  var label = document.getElementById('cooked-label').textContent;
+  var verdict = document.getElementById('cooked-verdict').textContent;
+  var text = 'I am '+score+' COOKED ('+label+')!\n"'+verdict+'"\n\nFind out how cooked YOU are at SKYWEB VERDICT 🔥';
+  if(navigator.share){ navigator.share({title:'SKYWEB VERDICT',text:text}); }
+  else { navigator.clipboard.writeText(text).then(function(){ alert('Copied to clipboard!'); }); }
+}
+
+// Enter key
+document.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.ctrlKey){
+    if(document.getElementById('panel-verdict').classList.contains('active')) getVerdict();
+    else getCooked();
+  }
+});
+</script>
+</body>
+</html>
